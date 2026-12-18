@@ -1,4 +1,7 @@
 const assert = require("assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 
 const resolveConfig =
     require("../lib/configresolver");
@@ -138,6 +141,36 @@ describe(
                     }
                 );
 
+            }
+        );
+
+        it(
+            "should parse neutralino.config.json saved with a UTF-8 BOM",
+            () => {
+                const prevCwd = process.cwd();
+                const tmpDir = fs.mkdtempSync(
+                    path.join(os.tmpdir(), "neu-bom-test-")
+                );
+                try {
+                    const baseConfig = fs.readFileSync(
+                        path.join(prevCwd, "neutralino.config.json"),
+                        "utf-8"
+                    );
+                    fs.writeFileSync(
+                        path.join(tmpDir, "neutralino.config.json"),
+                        `\uFEFF${baseConfig}`,
+                        "utf-8"
+                    );
+                    process.chdir(tmpDir);
+
+                    const config = resolveConfig(["deb", "--x64"]);
+                    assert.equal(config.target, "deb");
+                    assert.equal(config.arch, "x64");
+                    assert.equal(config.targetPlatform, "linux");
+                } finally {
+                    process.chdir(prevCwd);
+                    fs.rmSync(tmpDir, { recursive: true, force: true });
+                }
             }
         );
 
